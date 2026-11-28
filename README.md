@@ -100,6 +100,15 @@ Connect AI에서 설정만 "Ollama"로 바꿔주시면 끝납니다.
 
 ---
 
+## 🌐 CONNECT AI LAB · ELDO & 14 Open-Source AI Employees
+
+로컬 코딩 에이전트와 함께 1인 자율 기업을 운영하는 **CONNECT AI LAB** 오픈소스 생태계:
+
+- **[ELDO Browser (`eldobrowser.com`)](https://eldobrowser.com)** — AI 직원이 일하는 무료 브라우저 (macOS Apple 공증 · Windows). 로그인은 한 번, 실행은 AI 직원이 맡고 결제·인증은 대표님께 넘깁니다.
+- **[`wonseokjung/eldo`](https://github.com/wonseokjung/eldo)** — 14명의 오픈소스 AI 직원(자율 회사 본사 · 개발 · 세무회계 · 마케터 · 글쓰기 · 사업 분석 · 이미지 · 발표 자료 · 3D 웹 · 모션그래픽 · 영상 편집 · XR · 상품 사진 · 번역) 통합 허브 및 원클릭 설치 CLI (`npx github:wonseokjung/eldo`).
+
+---
+
 <p align="center">
   <strong>Built for Antigravity & Agent University</strong><br/>
   Designed by <a href="https://github.com/wonseokjung">Jay</a> × Connect AI Architect
