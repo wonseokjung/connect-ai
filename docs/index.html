@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect AI · 100% Local AI Coding &amp; Knowledge Workspace · CONNECT AI LAB</title>
+<meta name="description" content="100% 로컬 · 오프라인 · 무료 AI 코딩 에이전트 & 제2의 두뇌 워크스페이스. Antigravity / VS Code / Cursor에서 Ollama와 LM Studio로 파일 생성, 코드 편집, 터미널 실행, 자율 지식 정리를 한곳에서.">
+<meta property="og:title" content="Connect AI · CONNECT AI LAB">
+<meta property="og:description" content="100% Local, 100% Offline AI coding agent & second-brain workspace for VS Code, Cursor, and Antigravity powered by Ollama and LM Studio.">
+<meta property="og:image" content="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0A09;--bg2:#14110E;--ink:#EBE2D2;--dim:rgba(235,226,210,.64);--faint:rgba(235,226,210,.14);--gold:#D6892A;--goldhi:#F2B45A;--teal:#3FB7A6}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Inter","Pretendard","Noto Sans KR","Apple SD Gothic Neo",system-ui,-apple-system,sans-serif;font-weight:300;line-height:1.58;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.45;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+a{color:var(--goldhi);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+header{padding:28px 0 0;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{font-size:13px;letter-spacing:.3em;text-transform:uppercase;font-weight:400}.brand b{color:var(--goldhi);font-weight:400}
+nav{display:flex;align-items:center;gap:18px;font-size:14px;flex-wrap:wrap}
+.lang{display:inline-flex;border:1px solid var(--faint);border-radius:8px;overflow:hidden;margin-left:4px}
+.lang button{background:transparent;border:0;color:var(--dim);padding:5px 10px;font:400 12px/1 inherit;cursor:pointer}
+.lang button.on{background:rgba(214,137,42,.22);color:var(--goldhi)}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:48px;align-items:center;padding:60px 0 36px}
+.hero>div{min-width:0}
+.kicker{font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:var(--goldhi);font-weight:400;display:flex;align-items:center;gap:14px}
+.kicker::before{content:"";width:38px;height:1.5px;background:var(--gold)}
+h1{font-family:"Cormorant Garamond","Noto Serif KR",Georgia,serif;font-size:clamp(42px,6vw,84px);font-weight:400;letter-spacing:-.015em;line-height:1.04;margin:18px 0 16px}
+h1 em{font-style:italic;color:var(--goldhi)}
+.lead{font-size:clamp(15.5px,1.3vw,18.5px);color:var(--dim);max-width:40em;margin:0 0 24px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.badge{border:1px solid var(--faint);background:var(--bg2);border-radius:999px;padding:6px 13px;font-size:12.5px;color:var(--dim)}
+.badge b{color:var(--goldhi);font-weight:400}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:10px;font-size:14px;border:1px solid rgba(214,137,42,.55);background:rgba(214,137,42,.16);color:var(--goldhi);text-decoration:none}
+.btn:hover{background:rgba(214,137,42,.28);text-decoration:none}
+.btn.ghost{background:transparent;border-color:var(--faint);color:var(--ink)}
+.btn.ghost:hover{border-color:var(--gold);color:var(--goldhi)}
+.emblem{border:1px solid var(--faint);border-radius:20px;background:radial-gradient(circle at 50% 35%, rgba(214,137,42,.18), rgba(20,17,14,.95) 68%);padding:40px 28px;text-align:center;box-shadow:0 36px 110px rgba(0,0,0,.6)}
+.emblem img{width:148px;height:148px;border-radius:28px;border:1px solid rgba(214,137,42,.45);display:block;margin:0 auto 20px;box-shadow:0 20px 50px rgba(0,0,0,.55)}
+.emblem .title{font-family:"Cormorant Garamond",Georgia,serif;font-size:28px;color:var(--ink);margin:0 0 6px}
+.emblem .subtext{font-family:"SF Mono",Menlo,monospace;font-size:12px;color:var(--teal);letter-spacing:.08em}
+.emblem .specs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:22px;text-align:left}
+.emblem .specs div{border:1px solid var(--faint);border-radius:10px;padding:10px 12px;background:rgba(11,10,9,.65)}
+.emblem .specs small{display:block;font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.14em}
+.emblem .specs b{font-size:13px;font-weight:400;color:var(--ink)}
+section{padding:56px 0 10px}
+h2{font-family:"Cormorant Garamond","Noto Serif KR",Georgia,serif;font-weight:400;font-size:clamp(28px,3.6vw,46px);margin:0 0 8px}
+h2 em{font-style:italic;color:var(--goldhi)}
+.sub{color:var(--dim);margin:0 0 26px;font-size:15px;max-width:50em}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.grid div{border:1px solid var(--faint);border-radius:14px;padding:22px;background:var(--bg2)}
+.grid b{font-family:Georgia,serif;font-size:30px;font-weight:400;color:var(--gold);display:block;line-height:1}
+.grid h4{margin:12px 0 6px;font-size:16.5px;font-weight:400}
+.grid p{margin:0;color:var(--dim);font-size:13.5px}
+.caps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.cap{border:1px solid var(--faint);border-radius:12px;padding:18px 20px;background:var(--bg2)}
+.cap small{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;color:var(--goldhi);display:block;margin-bottom:6px}
+.cap b{display:block;font-size:16px;font-weight:400;margin-bottom:4px}
+.cap p{margin:0;font-size:13.5px;color:var(--dim)}
+.engines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.ecard{border:1px solid var(--faint);border-radius:14px;padding:24px;background:var(--bg2)}
+.ecard .tag{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;color:var(--teal);letter-spacing:.14em;text-transform:uppercase}
+.ecard h3{margin:8px 0 10px;font-size:21px;font-weight:400}
+.ecard ol{margin:0;padding-left:18px;color:var(--dim);font-size:14px;display:flex;flex-direction:column;gap:6px}
+.codebox{position:relative;background:#090807;border:1px solid var(--faint);border-radius:10px;padding:14px 16px;margin-top:14px;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;line-height:1.65;color:var(--ink);overflow-x:auto}
+.codebox button[data-copy]{position:absolute;right:10px;top:10px;background:rgba(214,137,42,.16);border:1px solid rgba(214,137,42,.5);color:var(--goldhi);border-radius:7px;padding:5px 11px;font:inherit;font-size:11.5px;cursor:pointer}
+.codebox button[data-copy].done{border-color:var(--teal);color:var(--teal)}
+.privacy{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.privacy li{border-left:2px solid var(--gold);padding:12px 18px;background:var(--bg2);border-radius:0 12px 12px 0;color:var(--dim);font-size:14px}
+.privacy li b{color:var(--ink);font-weight:400;display:block;margin-bottom:4px}
+.eco{border:1px solid rgba(214,137,42,.4);border-radius:14px;padding:24px;background:var(--bg2);display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.eco p{margin:6px 0 0;color:var(--dim);font-size:14px;max-width:46em}
+footer{margin-top:64px;border-top:1px solid var(--faint);padding:34px 0 56px;color:var(--dim);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+[data-en]{display:none}
+html[lang="en"] [data-ko]{display:none}
+html[lang="en"] [data-en]{display:inline}
+html[lang="en"] p[data-en],html[lang="en"] div[data-en]{display:block}
+@media (max-width:960px){.hero,.engines,.privacy{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.caps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){.wrap{padding:0 16px}.grid,.caps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><b>CONNECT</b> AI LAB</div>
+  <nav>
+    <a href="https://github.com/wonseokjung/connect-ai">GitHub</a>
+    <a href="https://github.com/wonseokjung/connect-ai/releases"><span data-ko>다운로드 (Releases)</span><span data-en>Releases</span></a>
+    <a href="https://eldobrowser.com">ELDO Browser</a>
+    <a href="https://www.youtube.com/@CONNECT-AI-LAB">YouTube</a>
+    <a href="https://www.aicitybuilders.com"><span data-ko>강의</span><span data-en>Courses</span></a>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-set-lang="ko" class="on">한국어</button>
+      <button type="button" data-set-lang="en">EN</button>
+    </div>
+  </nav>
+</header>
+
+<div class="hero">
+  <div>
+    <div class="kicker"><span data-ko>100% 로컬 · 오프라인 · 오픈소스 MIT</span><span data-en>100% local · offline · MIT open source</span></div>
+    <h1>
+      <span data-ko>와이파이를 꺼도 일하는<br><em>로컬 AI 코딩 &amp; 두뇌</em> 워크스페이스.</span>
+      <span data-en>A <em>100% local AI</em> coding<br>&amp; second-brain workspace.</span>
+    </h1>
+    <p class="lead" data-ko>Antigravity, VS Code, Cursor 확장 프로그램으로 나만의 AI 에이전트 팀과 제2의 두뇌를 내 컴퓨터 안에 구축합니다. Ollama와 LM Studio 기반 100% 오프라인 추론으로 파일 생성, 코드 편집, 터미널 실행, 지식 위키 자동 정리까지 무료로 돌립니다.</p>
+    <p class="lead" data-en>Run an autonomous AI coding agent and second-brain workspace right inside Antigravity, VS Code, or Cursor. Powered by local Ollama and LM Studio models with zero cloud API keys, zero telemetry, and full file/terminal capabilities.</p>
+
+    <div class="badges">
+      <span class="badge"><b>MIT</b> Open Source</span>
+      <span class="badge"><b>Ollama</b> · <b>LM Studio</b></span>
+      <span class="badge"><b>Zero</b> Cloud API / Telemetry</span>
+      <span class="badge">VS Code · Cursor · Antigravity</span>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn" href="https://github.com/wonseokjung/connect-ai/releases"><span data-ko>최신 버전 다운로드 (Releases) →</span><span data-en>Download latest release →</span></a>
+      <a class="btn ghost" href="https://github.com/wonseokjung/connect-ai"><span data-ko>GitHub 소스 코드 보기</span><span data-en>View source on GitHub</span></a>
+    </div>
+  </div>
+
+  <div class="emblem">
+    <img src="icon.png" alt="Connect AI Logo">
+    <div class="title">Connect AI</div>
+    <div class="subtext">LOCAL INFERENCE · P-REINFORCE · PORT 4825</div>
+    <div class="specs">
+      <div><small><span data-ko>엔진</span><span data-en>Engines</span></small><b>Ollama · LM Studio</b></div>
+      <div><small><span data-ko>네트워크</span><span data-en>Network</span></small><b><span data-ko>100% 오프라인</span><span data-en>100% Offline</span></b></div>
+      <div><small><span data-ko>지식 저장소</span><span data-en>Second Brain</span></small><b>~/.connect-ai-brain</b></div>
+      <div><small><span data-ko>라이선스</span><span data-en>License</span></small><b>MIT (Free)</b></div>
+    </div>
+  </div>
+</div>
+
+<section>
+  <h2><span data-ko>핵심 <em>기능 4가지</em></span><span data-en>Four <em>core pillars</em></span></h2>
+  <p class="sub" data-ko>단순 채팅창을 넘어, 내 지식·결정 로그·프로젝트 맥락을 스스로 구조화하고 실행하는 자율 워크스페이스입니다.</p>
+  <p class="sub" data-en>Built on the P-Reinforce architecture to organize knowledge, sync via Git, detect local models automatically, and execute IDE actions safely.</p>
+  <div class="grid">
+    <div><b>01</b><h4><span data-ko>Agent University 연동</span><span data-en>Agent University Sync</span></h4><p data-ko>로컬 4825 포트를 통해 브레인 팩 지식을 내 로컬 두뇌(~/.connect-ai-brain)에 원클릭으로 주입합니다.</p><p data-en>Connects over local port 4825 to inject structured brain packs directly into your local ~/.connect-ai-brain vault.</p></div>
+    <div><b>02</b><h4><span data-ko>자율 지식 구조화</span><span data-en>Autonomous Wiki</span></h4><p data-ko>원시 메모와 아이디어를 에이전트가 분석해 10_Wiki, 00_Raw, Skills 규격의 마크다운 파일로 자동 정리합니다.</p><p data-en>Turns raw notes and instructions into clean P-Reinforce Markdown folders (10_Wiki, 00_Raw, Skills) automatically.</p></div>
+    <div><b>03</b><h4><span data-ko>자동 Git 동기화</span><span data-en>Auto-Git Sync</span></h4><p data-ko>로컬에서 지식과 코드가 만들어지는 순간 git add · commit · push까지 자동으로 백업할 수 있습니다.</p><p data-en>Optionally stages, commits, and pushes newly structured files to your GitHub backup automatically.</p></div>
+    <div><b>04</b><h4><span data-ko>로컬 모델 자동 감지</span><span data-en>Dynamic Model Discovery</span></h4><p data-ko>Ollama와 LM Studio의 v1/models API를 읽어 설치된 모델을 UI 드롭다운에 자동으로 연결합니다.</p><p data-en>Queries Ollama and LM Studio v1/models endpoints so installed Gemma, Llama, and Qwen models appear automatically.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2><span data-ko>로컬 에이전트 <em>실행 권한</em></span><span data-en>Local agent <em>capabilities</em></span></h2>
+  <p class="sub" data-ko>모든 파일 시스템·터미널 도구는 사용자의 권한 승인 기반으로 내 컴퓨터 안에서만 안전하게 실행됩니다.</p>
+  <p class="sub" data-en>Full IDE and terminal control under local user approval — never leaves your machine.</p>
+  <div class="caps">
+    <div class="cap"><small>FILESYSTEM</small><b><span data-ko>파일 생성 &amp; 편집</span><span data-en>Create &amp; Edit Files</span></b><p data-ko>새 파일·폴더를 생성하고 기존 소스 코드를 맥락에 맞게 직접 수정합니다.</p><p data-en>Create new files/directories and patch existing project code directly.</p></div>
+    <div class="cap"><small>CONTEXT</small><b><span data-ko>프로젝트 읽기 &amp; 탐색</span><span data-en>Read &amp; Browse Workspace</span></b><p data-ko>디렉토리 구조와 소스 파일을 읽어 전체 아키텍처를 파악한 뒤 작업합니다.</p><p data-en>Inspect project directory trees and read source files to ground every edit.</p></div>
+    <div class="cap"><small>TERMINAL</small><b><span data-ko>터미널 명령 실행</span><span data-en>Run Shell Commands</span></b><p data-ko>npm run build, 테스트, git push 등 개발 워크플로 명령을 직접 수행합니다.</p><p data-en>Execute builds, tests, and Git commands directly inside your workspace.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2><span data-ko>로컬 엔진 <em>설치 &amp; 빌드</em></span><span data-en>Local engine <em>setup &amp; build</em></span></h2>
+  <p class="sub" data-ko>VSIX 설치(Cmd+Shift+P → Extensions: Install from VSIX) 후 아래 로컬 엔진 중 하나만 켜면 바로 시작됩니다.</p>
+  <p class="sub" data-en>Install the VSIX from Releases (Cmd+Shift+P → Install from VSIX) or build from source, then pick LM Studio or Ollama.</p>
+  <div class="engines">
+    <div class="ecard">
+      <div class="tag">Recommended · Mac &amp; Windows</div>
+      <h3>LM Studio</h3>
+      <ol>
+        <li><span data-ko><a href="https://lmstudio.ai/">lmstudio.ai</a>에서 설치 후 Gemma 3, Llama 3 또는 Qwen Coder 모델 로드</span><span data-en>Install from <a href="https://lmstudio.ai/">lmstudio.ai</a> and load Gemma 3, Llama 3, or Qwen Coder</span></li>
+        <li><span data-ko>좌측 Developer(&lt;&gt;) 탭 → <b>Start Server</b> 클릭</span><span data-en>Open the Developer (&lt;&gt;) tab → click <b>Start Server</b></span></li>
+        <li><span data-ko>Connect AI 설정에서 엔진을 <b>LM Studio</b>로 선택 (모델 자동 감지)</span><span data-en>Select <b>LM Studio</b> inside Connect AI settings (auto-indexed)</span></li>
+      </ol>
+      <div class="codebox">git clone https://github.com/wonseokjung/connect-ai.git
+cd connect-ai &amp;&amp; npm install &amp;&amp; npm run compile &amp;&amp; npx vsce package<button data-copy="git clone https://github.com/wonseokjung/connect-ai.git && cd connect-ai && npm install && npm run compile && npx vsce package">Copy</button></div>
+    </div>
+    <div class="ecard">
+      <div class="tag">Mac · Linux · CLI</div>
+      <h3>Ollama</h3>
+      <ol>
+        <li><span data-ko>Ollama를 설치하고 원하는 오픈웨이트 모델을 내려받습니다</span><span data-en>Install Ollama and pull your preferred open-weight model</span></li>
+        <li><span data-ko>Connect AI 채팅방 설정에서 엔진을 <b>Ollama</b>로 전환하면 끝</span><span data-en>Switch engine to <b>Ollama</b> in Connect AI settings — done</span></li>
+        <li><span data-ko>와이파이를 꺼도 동일한 속도로 코드 작성과 지식 정리가 이어집니다</span><span data-en>Disconnect Wi-Fi and keep coding and organizing offline</span></li>
+      </ol>
+      <div class="codebox">brew install ollama
+ollama pull gemma3<button data-copy="brew install ollama && ollama pull gemma3">Copy</button></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span data-ko>완벽한 <em>프라이버시</em></span><span data-en>Strict <em>local privacy</em></span></h2>
+  <ul class="privacy">
+    <li><b>Zero Cloud API</b><span data-ko>소스 코드와 사내 문서가 외부 클라우드 서버로 전송되지 않습니다.</span><span data-en>Your source code and notes never leave your local machine.</span></li>
+    <li><b>Zero Telemetry</b><span data-ko>추적 로그나 분석 데이터를 수집하지 않는 100% 로컬 추론 환경입니다.</span><span data-en>Zero tracking or hidden analytics — 100% local inference.</span></li>
+    <li><b>100% Free &amp; MIT</b><span data-ko>월 구독료나 토큰 과금 없이 내 하드웨어로 무제한 사용·수정할 수 있습니다.</span><span data-en>No monthly token bills — open MIT source you control completely.</span></li>
+  </ul>
+</section>
+
+<section>
+  <div class="eco">
+    <div>
+      <div class="kicker" style="margin-bottom:8px">CONNECT AI LAB ECOSYSTEM</div>
+      <h3 style="margin:0;font-weight:400;font-size:22px"><span data-ko>ELDO 브라우저 &amp; 14명의 오픈소스 AI 직원</span><span data-en>ELDO Browser &amp; 14 Open-Source AI Employees</span></h3>
+      <p data-ko>개발·세무회계·마케팅·글쓰기·사업 분석·이미지·발표자료·3D 웹·모션그래픽·블렌더 영상·XR·상품 사진·현지화까지 — 한 줄로 설치하는 1인 자율 기업 오픈소스 생태계.</p>
+      <p data-en>Explore all 14 open-source AI employees — Developer, Accountant, Marketer, Writer, ReverseBusiness, Image, Slides, Three.js, Motion, Blender, XR, Product Photo, and Localizer.</p>
+    </div>
+    <div class="cta-row">
+      <a class="btn" href="https://eldobrowser.com">ELDO Browser</a>
+      <a class="btn ghost" href="https://github.com/wonseokjung/eldo">wonseokjung/eldo</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div><b style="color:var(--ink);font-weight:400">Connect AI</b> · MIT License · Designed by AI Mentor Jay · CONNECT AI LAB</div>
+  <div>
+    <a href="https://github.com/wonseokjung/connect-ai">GitHub</a> ·
+    <a href="https://www.youtube.com/@CONNECT-AI-LAB">YouTube</a> ·
+    <a href="https://www.aicitybuilders.com">aicitybuilders.com</a>
+  </div>
+</footer>
+</div>
+
+<script>
+const setLang = (lang) => {
+  const l = lang === 'en' ? 'en' : 'ko';
+  document.documentElement.lang = l;
+  document.querySelectorAll('[data-set-lang]').forEach(b => b.classList.toggle('on', b.dataset.setLang === l));
+};
+document.querySelectorAll('[data-set-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.setLang)));
+const qLang = new URLSearchParams(location.search).get('lang');
+if (qLang === 'en') setLang('en');
+document.querySelectorAll('button[data-copy]').forEach(b => {
+  b.addEventListener('click', () => {
+    navigator.clipboard.writeText(b.dataset.copy).then(() => {
+      b.textContent = 'Copied';
+      b.classList.add('done');
+      setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1600);
+    });
+  });
+});
+</script>
+</body>
+</html>
