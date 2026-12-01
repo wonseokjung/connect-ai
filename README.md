@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://wonseokjung.github.io/connect-ai/"><img src="https://img.shields.io/badge/Live%20Page-Showcase-D6892A" alt="Live Page" /></a>
   <img src="https://img.shields.io/badge/version-2.1.30-blue" alt="version" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
   <img src="https://img.shields.io/badge/integration-Agent_University-purple" alt="integration" />
