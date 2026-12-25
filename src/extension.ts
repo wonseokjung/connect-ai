@@ -15850,6 +15850,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
     // suppressed in the chat sidebar so regular chats stay clean.
     private _sidebarCorpModeOn: boolean = false;
     private _chatHistory: { role: string; content: string }[] = [];
+    private _commandsAllowed = false; // 사용자가 이 창에서 AI 명령을 묻지 않고 실행하게 했나
     private _ctx: vscode.ExtensionContext;
 
     // 대화 표시용 (system prompt 제외, 유저에게 보여줄 것만 저장)
@@ -21725,6 +21726,16 @@ ${catalog.map((c, i) => `${i + 1}. agent=${c.agentId} tool=${c.tool} — ${c.des
                 cmd = lines.join('\n').trim();
             }
             if (!cmd) continue;
+
+            if (!this._commandsAllowed) {
+                const pick = await vscode.window.showWarningMessage('AI가 이 명령을 실행하려고 해요.', { modal: true, detail: cmd }, '실행', '이 창에서는 묻지 않기');
+                if (pick === '이 창에서는 묻지 않기') this._commandsAllowed = true;
+                if (!pick) {
+                    report.push(`⏹️ 실행 안 함: \`${cmd}\``);
+                    this._chatHistory.push({ role: 'user', content: `[시스템: run_command 결과]\n명령: ${cmd}\n사용자가 실행을 허락하지 않았습니다. 다시 시도하지 마세요.` });
+                    continue;
+                }
+            }
 
             // Live-stream the output to the chat so the user sees progress in real time
             // (corporate 모드는 카드 뷰에서 별도 처리 — opts.appendToOutput 만 채움)

@@ -45,6 +45,20 @@ test('a plain answer is asked for once', async () => {
     assert.strictEqual(questions().length, 1);
 });
 
+test('a command the AI wrote runs only after the user agrees', async () => {
+    const made = path.join(ext.root, 'made.txt');
+    const command = `<run_command>node -e "require('fs').writeFileSync('made.txt','x')"</run_command>`;
+    ext.answer(() => undefined);
+    ext.llm.replies = [command, '알겠습니다.'];
+    await ext.chat('파일 만들어줘');
+    assert.ok(!fs.existsSync(made));
+    assert.match(JSON.stringify(ext.shown), /made\.txt/);
+    ext.answer((_text, items) => items.find(i => i === '실행'));
+    ext.llm.replies = [command, '만들었어요.'];
+    assert.match(await ext.chat('파일 만들어줘'), /만들었어요/);
+    assert.ok(fs.existsSync(made));
+});
+
 test('a file the AI deletes goes to the trash', async () => {
     const file = path.join(ext.root, '지울 것.txt');
     fs.writeFileSync(file, 'x');
