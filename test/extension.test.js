@@ -21,6 +21,24 @@ const bridge = (method, url, headers, body) => new Promise((resolve, reject) => 
     req.end(body);
 });
 
+test('the answer arrives by itself after the AI reads a file (issue #1)', async () => {
+    fs.writeFileSync(path.join(ext.root, 'index.html'), '<h1>매트릭스 랜딩</h1>');
+    ext.llm.replies = ['먼저 파일을 볼게요.\n<read_file path="index.html"/>', '분석 결과입니다.'];
+    const screen = await ext.chat('내 랜딩 페이지를 분석해줘');
+    assert.strictEqual(questions().length, 2);
+    assert.match(JSON.stringify(questions()[1].body.messages), /매트릭스 랜딩/);
+    assert.match(screen, /분석 결과입니다/);
+    // The chat screen drops every chunk that comes after streamEnd.
+    const kinds = ext.posted.map(m => m.type).filter(t => /^stream/.test(t));
+    assert.strictEqual(kinds.indexOf('streamEnd'), kinds.length - 1);
+});
+
+test('a model that keeps asking for the same file is stopped', async () => {
+    ext.llm.replies = ['<read_file path="index.html"/>'];
+    await ext.chat('분석해줘');
+    assert.ok(questions().length > 1 && questions().length <= 10, `${questions().length} calls`);
+});
+
 test('a plain answer is asked for once', async () => {
     ext.llm.replies = ['안녕하세요.'];
     assert.strictEqual(await ext.chat('안녕'), '안녕하세요.');

@@ -18748,6 +18748,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
             let aiMessage = '';
             this._view.webview.postMessage({ type: 'streamStart' });
             this._abortController = new AbortController();
+            const signal = this._abortController.signal;
 
             if (isLMStudio) {
                 // OpenAI-compatible format with image_url
@@ -18764,7 +18765,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                     stream: true,
                     max_tokens: 4096, temperature: this._temperature, top_p: this._topP
                 };
-                const response = await axios.post(apiUrl, streamBody, { timeout, responseType: 'stream' });
+                const response = await axios.post(apiUrl, streamBody, { timeout, responseType: 'stream', signal });
                 await new Promise<void>((resolve, reject) => {
                     const stream = response.data;
                     let buffer = '';
@@ -18801,11 +18802,9 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                 };
                 // Attach images to the last user message for Ollama
                 if (images.length > 0) {
-                    streamBody.messages = reqMessages.map((m: any, i: number) => 
-                        i === reqMessages.length - 1 ? { ...m, images } : m
-                    );
+                    reqMessages[reqMessages.length - 1] = { ...reqMessages[reqMessages.length - 1], images } as any;
                 }
-                const response = await axios.post(apiUrl, streamBody, { timeout, responseType: 'stream' });
+                const response = await axios.post(apiUrl, streamBody, { timeout, responseType: 'stream', signal });
                 await new Promise<void>((resolve, reject) => {
                     const stream = response.data;
                     let buffer = '';
@@ -18830,16 +18829,8 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                 });
             }
 
+            aiMessage = await this._actAndContinue(aiMessage, reqMessages, apiUrl, isLMStudio, modelName || defaultModel, signal);
             this._view.webview.postMessage({ type: 'streamEnd' });
-            this._chatHistory.push({ role: 'assistant', content: aiMessage });
-
-            const report = await this._executeActions(aiMessage);
-            if (report.length > 0) {
-                const reportMsg = `\n\n---\n**에이전트 작업 결과**\n${report.join('\n')}`;
-                this._view.webview.postMessage({ type: 'streamChunk', value: reportMsg });
-                this._view.webview.postMessage({ type: 'streamEnd' });
-                aiMessage += reportMsg;
-            }
             this._displayMessages.push({ text: this._stripActionTags(aiMessage), role: 'ai' });
             this._pruneHistory();
             this._saveHistory();
@@ -18885,6 +18876,48 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
     // --------------------------------------------------------
     // Handle user prompt → Ollama → agent actions → response
     // --------------------------------------------------------
+    /** 답 안의 작업(파일 읽기·명령 등)을 실행하고, 그 결과를 AI 에게 돌려줘 스스로 이어서 답하게 한다.
+     *  이전엔 결과를 대화에만 쌓아 둬서 사용자가 다음 말을 보낼 때까지 답이 멈춰 있었다 (issue #1). */
+    private async _actAndContinue(turn: string, messages: any[], apiUrl: string, isLMStudio: boolean, model: string, signal: AbortSignal): Promise<string> {
+        const MAX_TURNS = 8; // 같은 도구만 되풀이하는 작은 모델 대비
+        const say = (value: string) => this._view?.webview.postMessage({ type: 'streamChunk', value });
+        let all = turn;
+        for (let i = 1; ; i++) {
+            this._chatHistory.push({ role: 'assistant', content: turn });
+            const before = this._chatHistory.length;
+            const report = await this._executeActions(turn);
+            if (report.length > 0) {
+                const reportMsg = `\n\n---\n**에이전트 작업 결과**\n${report.join('\n')}\n\n`;
+                say(reportMsg);
+                all += reportMsg;
+            }
+            // 결과 여럿을 한 메시지로 — user 가 연달아 오면 거절하는 모델이 있다
+            const results = this._chatHistory.splice(before).map(m => m.content).join('\n\n');
+            if (!results) return all;
+            this._chatHistory.push({ role: 'user', content: results });
+            if (signal.aborted) return all;
+            if (i >= MAX_TURNS) {
+                const stop = `⏸️ 작업을 ${MAX_TURNS}번 이어서 했어요. 더 하려면 "계속"이라고 보내주세요.`;
+                say(stop);
+                return all + stop;
+            }
+            messages.push({ role: 'assistant', content: turn }, { role: 'user', content: results });
+            const response = await axios.post(apiUrl, {
+                model, messages, stream: true,
+                ...(isLMStudio
+                    ? { max_tokens: 4096, temperature: this._temperature, top_p: this._topP }
+                    : { options: { num_ctx: 8192, num_predict: 2048, temperature: this._temperature, top_p: this._topP, top_k: this._topK } }),
+            }, { timeout: getConfig().timeout, responseType: 'stream', signal });
+            turn = '';
+            await this._consumeLLMStream(response.data, signal, isLMStudio, token => {
+                turn += token;
+                say(token);
+                if (this._shouldEmitThinking()) this._postThinking({ type: 'answer_chunk', text: token });
+            });
+            all += turn;
+        }
+    }
+
     private async _handlePrompt(prompt: string, modelName: string, internetEnabled?: boolean) {
         if (!this._view) { return; }
 
@@ -18953,6 +18986,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
             this._lastPrompt = prompt;
             this._lastModel = modelName;
             this._abortController = new AbortController();
+            const signal = this._abortController.signal;
 
             const streamBody = {
                 model: modelName || defaultModel,
@@ -18977,7 +19011,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
             const response = await axios.post(apiUrl, streamBody, {
                 timeout,
                 responseType: 'stream',
-                signal: this._abortController.signal
+                signal
             });
 
             // 🎬 Track which brain notes the AI mentions DURING streaming
@@ -19111,7 +19145,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                     ...(isLMStudio 
                         ? { max_tokens: 4096, temperature: this._temperature, top_p: this._topP } 
                         : { options: { num_ctx: 8192, num_predict: 2048, temperature: this._temperature, top_p: this._topP, top_k: this._topK } }),
-                }, { timeout, responseType: 'stream', signal: this._abortController?.signal });
+                }, { timeout, responseType: 'stream', signal });
 
                 aiMessage = cleanedResponse + uiFeedbackStr;
 
@@ -19153,21 +19187,11 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                 });
             }
 
-            // 모든 스트리밍(1차 및 2차)이 끝난 후, 박스 포장 완료
+            // 5. Execute agent actions, 6. Agent report 추가 (있을 때만) + 결과를 읽고 이어서 답하기
+            aiMessage = await this._actAndContinue(aiMessage, reqMessages, apiUrl, isLMStudio, modelName || defaultModel, signal);
+
+            // 모든 스트리밍이 끝난 후, 박스 포장 완료 (streamEnd 뒤의 streamChunk 는 화면에 안 나온다)
             this._view.webview.postMessage({ type: 'streamEnd' });
-
-            this._chatHistory.push({ role: 'assistant', content: aiMessage });
-
-            // 5. Execute agent actions
-            const report = await this._executeActions(aiMessage);
-
-            // 6. Agent report 추가 (있을 때만)
-            if (report.length > 0) {
-                const reportMsg = `\n\n---\n**에이전트 작업 결과**\n${report.join('\n')}`;
-                this._view.webview.postMessage({ type: 'streamChunk', value: reportMsg });
-                this._view.webview.postMessage({ type: 'streamEnd' });
-                aiMessage += reportMsg;
-            }
 
             // 저장용: AI 응답 기록
             this._displayMessages.push({ text: this._stripActionTags(aiMessage), role: 'ai' });
