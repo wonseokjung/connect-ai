@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://wonseokjung.github.io/connect-ai/"><img src="https://img.shields.io/badge/Live%20Page-Showcase-D6892A" alt="Live Page" /></a>
-  <img src="https://img.shields.io/badge/version-2.1.30-blue" alt="version" />
+  <img src="https://img.shields.io/badge/version-2.89.157-blue" alt="version" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
   <img src="https://img.shields.io/badge/integration-Agent_University-purple" alt="integration" />
   <img src="https://img.shields.io/badge/engine-Ollama%20%7C%20LM%20Studio-orange" alt="engine" />
@@ -21,7 +21,7 @@
 
 ## 🌟 Overview: The P-Reinforce Architecture
 
-Connect AI v2.1.30은 단순한 코딩 에이전트를 넘어섭니다. **P-Reinforce 아키텍처**를 기반으로 설계된 이 에이전트는 사용자의 모든 정보와 지시를 받아들여 **스스로 의미를 분석하고, 폴더를 생성하고, 마크다운 위키 파일로 정리하여 클라우드에 자동 백업**하는 자율 지식 정원사(Autonomous Gardener)입니다.
+Connect AI v2는 단순한 코딩 에이전트를 넘어섭니다. **P-Reinforce 아키텍처**를 기반으로 설계된 이 에이전트는 사용자의 모든 정보와 지시를 받아들여 **스스로 의미를 분석하고, 폴더를 생성하고, 마크다운 위키 파일로 정리하여 클라우드에 자동 백업**하는 자율 지식 정원사(Autonomous Gardener)입니다.
 
 ---
 
@@ -51,19 +51,18 @@ Ollama 또는 LM Studio에 설치된 모델을 내부 API(`v1/models`)를 호출
 |:--|:--|
 | **📄 Create Files** | 새로운 파일과 폴더를 생성합니다 |
 | **✏️ Edit Files** | 기존 파일 내의 코드를 수정합니다 |
-| **🗑️ Delete Files** | 불필요한 파일을 즉각 파쇄합니다 |
+| **🗑️ Delete Files** | 불필요한 파일을 휴지통으로 보냅니다 |
 | **📖 Read Files** | 마스터의 프로젝트 파일을 읽어 맥락을 파악합니다 |
 | **📂 Browse Directories** | 디렉토리 구조를 분석합니다 |
-| **🖥️ Run Commands** | `npm run build`, `git push` 등 터미널 명령을 수행합니다 |
+| **🖥️ Run Commands** | `npm run build`, `git push` 등 터미널 명령을 수행합니다 (채팅에서는 실행 전에 물어봅니다) |
 
 ---
 
 ## 📥 Installation (설치 방법)
 
 ### A.U 멤버십 유저 (Recommended)
-1. 상단 탭의 [Releases](https://github.com/wonseokjung/connect-ai/releases) 메뉴로 진입.
-2. 최신 `v2.1.30.vsix` 파일을 다운로드.
-3. VS Code 에서 `Cmd+Shift+P` → **Extensions: Install from VSIX** → 다운받은 파일 선택
+- **Antigravity · Cursor:** 확장(Extensions) 검색창에 `connectailab.connect-ai-lab` 을 넣고 설치.
+- **VS Code:** [Open VSX](https://open-vsx.org/extension/connectailab/connect-ai-lab) 에서 최신 `.vsix` 를 내려받고 `Cmd+Shift+P` (Windows 는 `Ctrl+Shift+P`) → **Extensions: Install from VSIX** → 내려받은 파일 선택.
 
 ### 개발자 빌드 (Build from Source)
 ```bash
@@ -90,6 +89,9 @@ brew install ollama
 ollama pull gemma3   # 원하는 모델 풀링
 ```
 Connect AI에서 설정만 "Ollama"로 바꿔주시면 끝납니다.
+
+### ✅ OpenAI 호환 서버 (vLLM, llama.cpp, OpenRouter 등)
+설정에서 `connectAiLab.ollamaUrl` 에 `/v1` 로 끝나는 주소를, 키가 필요한 서버면 `connectAiLab.apiKey` 에 키를 넣습니다. 외부 서버를 쓰면 대화와 코드가 그 서버로 갑니다.
 
 ---
 
