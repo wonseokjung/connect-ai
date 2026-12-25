@@ -88,3 +88,14 @@ test('the key is sent only to the configured server', async () => {
     other.close();
     assert.deepStrictEqual([...new Set(seen)], [undefined]);
 });
+
+test('taking over the port stops only the program that listens on it', async () => {
+    const real = cp.spawnSync;
+    const calls = [];
+    cp.spawnSync = (cmd, args) => { calls.push([cmd, ...args].join(' ')); return { status: 1, stdout: '' }; };
+    ext.answer((_text, items) => items.find(i => String(i).includes('인계')));
+    ext.bridge.emit('error', Object.assign(new Error('busy'), { code: 'EADDRINUSE' }));
+    await new Promise(r => setTimeout(r, 300));
+    cp.spawnSync = real;
+    if (process.platform !== 'win32') assert.match(calls.join('\n'), /-sTCP:LISTEN/);
+});

@@ -295,8 +295,8 @@ function _killProcessesOnPort(port: number): number[] {
                 if (k.status === 0) killed.push(pid);
             }
         } else {
-            /* macOS / Linux: lsof -ti:<port> */
-            const r = spawnSync('lsof', ['-ti', `:${port}`], { encoding: 'utf-8', timeout: 5000 });
+            /* macOS / Linux: 듣고 있는 프로그램만 — 그냥 lsof -ti 는 접속한 브라우저까지 잡는다 */
+            const r = spawnSync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], { encoding: 'utf-8', timeout: 5000 });
             const pids = (r.stdout || '').split(/\r?\n/).map(s => parseInt(s.trim(), 10)).filter(p => !isNaN(p) && p > 0 && p !== ourPid);
             for (const pid of pids) {
                 const k = spawnSync('kill', ['-9', String(pid)], { encoding: 'utf-8', timeout: 3000 });
