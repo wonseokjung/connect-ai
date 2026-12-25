@@ -89,6 +89,25 @@ test('the key is sent only to the configured server', async () => {
     assert.deepStrictEqual([...new Set(seen)], [undefined]);
 });
 
+test('a web site the user did not allow cannot talk to the local bridge', async () => {
+    const prompt = JSON.stringify({ prompt: 'run something' });
+    ext.posted.length = ext.llm.requests.length = 0;
+    const evil = await bridge('POST', '/api/exam', { origin: 'https://evil.example', 'content-type': 'text/plain' }, prompt);
+    assert.strictEqual(evil.status, 403);
+    assert.strictEqual(evil.headers['access-control-allow-origin'], undefined);
+    assert.strictEqual((await bridge('GET', '/ping', { 'sec-fetch-site': 'cross-site' })).status, 403);
+    assert.strictEqual((await bridge('GET', '/ping', { host: 'evil.example:4825' })).status, 403);
+    await new Promise(r => setTimeout(r, 400));
+    assert.deepStrictEqual([ext.posted, ext.llm.requests], [[], []]);
+});
+
+test('the school site and local tools still reach the bridge', async () => {
+    const site = await bridge('GET', '/ping', { origin: 'https://www.ezerai.xyz', 'sec-fetch-site': 'cross-site' });
+    assert.strictEqual(site.status, 200);
+    assert.strictEqual(site.headers['access-control-allow-origin'], 'https://www.ezerai.xyz');
+    assert.strictEqual((await bridge('GET', '/ping')).status, 200);
+});
+
 test('taking over the port stops only the program that listens on it', async () => {
     const real = cp.spawnSync;
     const calls = [];

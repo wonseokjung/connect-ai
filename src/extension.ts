@@ -253,6 +253,9 @@ function _versionLessThan(a: string, b: string): boolean {
     return false;
 }
 
+/* Bridge(4825)에 말을 걸 수 있는 웹사이트 */
+const _BRIDGE_ORIGINS = /^(https:\/\/((www\.)?ezerai\.xyz|(www\.)?aicitybuilders\.com|connectai-desktop\.web\.app)|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+
 /* v2.89.127 — 포트 4825에 이미 떠있는 Bridge가 우리 것인지 식별.
    - ours: connect-ai-bridge 식별자
    - version: 그 인스턴스 버전 (옛 버전이면 자동 인계 대상)
@@ -8031,7 +8034,18 @@ export function activate(context: vscode.ExtensionContext) {
     // ==========================================
     try {
         const server = http.createServer((req, res) => {
-            res.setHeader('Access-Control-Allow-Origin', '*'); 
+            /* 이 서버로 온 글은 AI 채팅으로 들어간다. 사용자가 열어 둔 아무 웹사이트나 말을 걸 수 없게,
+               우리 사이트와 이 컴퓨터의 프로그램(Origin 없음)만 받는다. Host 검사는 DNS rebinding 막이. */
+            const origin = req.headers.origin;
+            const known = !!origin && _BRIDGE_ORIGINS.test(origin);
+            const fromPage = !!origin || req.headers['sec-fetch-site'] === 'cross-site';
+            if ((fromPage && !known) || !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')) {
+                res.writeHead(403);
+                res.end();
+                return;
+            }
+            if (known) res.setHeader('Access-Control-Allow-Origin', origin!);
+            res.setHeader('Vary', 'Origin');
             res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
             res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
