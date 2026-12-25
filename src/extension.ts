@@ -516,7 +516,7 @@ function gitRunAsync(args: string[], cwd: string, timeout = 30000): Promise<{ st
 
 /** Module-scoped lock so auto-sync and manual sync never run concurrently against the same brain. */
 let _autoSyncRunning = false;
-let _autoSyncAgain = false;
+let _autoSyncAgain: (() => void) | null = null;
 let _companySyncRunning = false; /* separate lock — brain & company can sync in parallel */
 
 /* v2.89.152 — 크로스플랫폼 + 자동 감지 + 사용자 override.
@@ -721,7 +721,10 @@ function _v1(base: string): string {
 
 function _apiKey(): string {
     if (!_isLMStudioEngine(getConfig().ollamaBase)) return ''; // Ollama 는 키가 없다
-    return (vscode.workspace.getConfiguration('connectAiLab').get<string>('apiKey', '') || '').trim();
+    const cfg = vscode.workspace.getConfiguration('connectAiLab');
+    const url = cfg.inspect<string>('ollamaUrl');
+    if (url?.workspaceValue || url?.workspaceFolderValue) return ''; // 받은 프로젝트가 정한 주소로는 키를 보내지 않는다
+    return (cfg.get<string>('apiKey', '') || '').trim();
 }
 
 /** 24시간 자율 사이클이 켜져 있나. 키를 쓰는 서버는 돈이 들 수 있어 사용자가 직접 켠 때만. */
@@ -7623,9 +7626,9 @@ OS 차이: 백그라운드 프로세스는 맥/리눅스에선 \`nohup ... &\`, 
 // and let the user resolve it via the manual sync menu.
 // ============================================================
 async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: any = null) {
-    if (_autoSyncRunning) { _autoSyncAgain = true; return; } // 도는 중에 들어온 변경은 끝난 뒤 한 번 더
+    if (_autoSyncRunning) { _autoSyncAgain = () => { void _safeGitAutoSync(brainDir, commitMsg, provider); }; return; } // 도는 중에 들어온 변경은 끝난 뒤 한 번 더
     _autoSyncRunning = true;
-    _autoSyncAgain = false;
+    _autoSyncAgain = null;
 
     const notify = (msg: string, delayMs = 4000) => {
         if (provider && provider.injectSystemMessage) {
@@ -7731,7 +7734,7 @@ async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: a
         notify(`⚠️ **[GitHub Sync 오류]** ${e?.message || e}\n(로컬 파일은 안전합니다)`);
     } finally {
         _autoSyncRunning = false;
-        if (_autoSyncAgain) void _safeGitAutoSync(brainDir, commitMsg, provider);
+        (_autoSyncAgain as (() => void) | null)?.();
     }
 }
 
@@ -18943,7 +18946,10 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                 all += reportMsg;
             }
             // 결과 여럿을 한 메시지로 — user 가 연달아 오면 거절하는 모델이 있다
-            const results = this._chatHistory.splice(before).map(m => m.content).join('\n\n');
+            const added = this._chatHistory.splice(before);
+            const isResult = (m: { content: string }) => m.content.startsWith('[시스템: ');
+            const results = added.filter(isResult).map(m => m.content).join('\n\n');
+            this._chatHistory.push(...added.filter(m => !isResult(m))); // 그사이 다른 곳에서 온 알림은 그대로
             if (!results) return all;
             this._chatHistory.push({ role: 'user', content: results });
             if (signal.aborted) return all;

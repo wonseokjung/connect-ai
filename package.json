@@ -329,7 +329,7 @@
     "compile": "esbuild src/extension.ts --bundle --platform=node --external:vscode --outfile=out/extension.js",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile",
-    "test": "node --test test/"
+    "test": "node --test test/extension.test.js"
   },
   "devDependencies": {
     "@types/node": "18.x",

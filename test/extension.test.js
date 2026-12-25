@@ -219,3 +219,24 @@ test('Korean letters stay whole when they arrive in two pieces', async () => {
     assert.strictEqual(await ext.chat('안녕'), '가나다라마바사');
     ext.llm.split = false;
 });
+
+test('a project folder that brings its own server address does not get the key', async () => {
+    ext.settings.apiKey = 'test-key';
+    ext.vscode.projectSettings = { ollamaUrl: ext.settings.ollamaUrl };
+    ext.llm.replies = ['네.'];
+    await ext.chat('안녕');
+    delete ext.settings.apiKey;
+    delete ext.vscode.projectSettings;
+    assert.deepStrictEqual(questions().map(r => r.auth), [undefined]);
+});
+
+test('a note that arrives while the user is being asked stays its own message', async () => {
+    ext.answer((_text, items) => {
+        ext.vscode.provider._chatHistory.push({ role: 'assistant', content: 'note from elsewhere' });
+        return items.find(i => i === '실행');
+    });
+    ext.llm.replies = ['<run_command>echo hi</run_command>', '끝.'];
+    await ext.chat('해줘');
+    assert.ok(ext.vscode.provider._chatHistory.some(m => m.role === 'assistant' && m.content === 'note from elsewhere'));
+    assert.doesNotMatch(JSON.stringify(questions()[1].body.messages.at(-1)), /elsewhere/);
+});

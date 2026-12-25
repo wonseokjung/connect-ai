@@ -43,7 +43,7 @@ const vscode = {
         fs: { delete: async (u, o) => { deleted.push({ path: u.fsPath, ...o }); fs.rmSync(u.fsPath, { recursive: true }); } },
         getConfiguration: () => ({
             get: (k, d) => (k in settings ? settings[k] : d),
-            inspect: k => ({ globalValue: settings[k] }),
+            inspect: k => ({ globalValue: settings[k], workspaceValue: vscode.projectSettings?.[k] }),
             update: async (k, v) => { settings[k] = v; },
         }),
     },
