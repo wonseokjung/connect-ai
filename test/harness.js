@@ -63,13 +63,18 @@ const llm = { replies: [], requests: [] };
 const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', c => { raw += c; });
-    req.on('end', () => {
+    req.on('end', async () => {
         llm.requests.push({ url: req.url, auth: req.headers.authorization, body: raw ? JSON.parse(raw) : null });
         if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'served-model' }] }));
         if (req.url !== '/v1/chat/completions') { res.statusCode = 404; return res.end('{}'); }
         const text = llm.replies.length > 1 ? llm.replies.shift() : llm.replies[0] || '';
         for (const part of text.match(/[\s\S]{1,7}/g) || []) {
-            res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`);
+            const line = Buffer.from(`data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`);
+            if (!llm.split) { res.write(line); continue; }
+            const middle = line.findIndex(b => b > 127) + 1; // inside the first Korean letter
+            res.write(line.subarray(0, middle));
+            await new Promise(r => setTimeout(r, 30));
+            res.write(line.subarray(middle));
         }
         res.end('data: [DONE]\n\n');
     });

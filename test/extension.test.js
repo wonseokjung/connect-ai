@@ -205,3 +205,17 @@ test('receiving a skill again keeps the settings the user filled in', async () =
     const { API_KEY, LIMIT } = JSON.parse(fs.readFileSync(file, 'utf-8'));
     assert.deepStrictEqual([API_KEY, LIMIT], ['mine', 5]);
 });
+
+test('Korean letters stay whole when they arrive in two pieces', async () => {
+    ext.llm.replies = ['<run_command>node -e "process.stdout.write(Buffer.from([0xea,0xb0]));setTimeout(()=>process.stdout.write(Buffer.from([0x80])),80)"</run_command>', '가나다라마바사'];
+    ext.llm.split = true;
+    ext.answer((_text, items) => items.find(i => i === '실행'));
+    const screen = await ext.chat('해줘');
+    ext.llm.split = false;
+    assert.match(screen, /가[\s\S]*가나다라마바사/);
+    assert.doesNotMatch(screen, /\ufffd/);
+    ext.llm.replies = ['가나다라마바사'];
+    ext.llm.split = true;
+    assert.strictEqual(await ext.chat('안녕'), '가나다라마바사');
+    ext.llm.split = false;
+});

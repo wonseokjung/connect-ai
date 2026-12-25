@@ -637,6 +637,7 @@ function runCommandCaptured(
             if (buf.length > 30000) buf = buf.slice(-30000);
             onChunk(s);
         };
+        child.stdout?.setEncoding('utf-8'); child.stderr?.setEncoding('utf-8'); // 조각 사이에서 잘린 한글이 깨지지 않게
         child.stdout?.on('data', (d: Buffer) => append(d.toString()));
         /* v2.89.50 — captureStream='stdout' 일 때 stderr는 무시. 스크립트가 진행 메시지·
            로그·DeprecationWarning을 stderr로 보내도 채팅창엔 안 새서 깔끔. */
@@ -18817,7 +18818,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                 };
                 const response = await axios.post(apiUrl, streamBody, { timeout, responseType: 'stream', signal });
                 await new Promise<void>((resolve, reject) => {
-                    const stream = response.data;
+                    const stream = response.data.setEncoding('utf-8'); // 조각 사이에서 잘린 한글이 깨지지 않게
                     let buffer = '';
                     stream.on('data', (chunk: Buffer) => {
                         buffer += chunk.toString();
@@ -18856,7 +18857,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                 }
                 const response = await axios.post(apiUrl, streamBody, { timeout, responseType: 'stream', signal });
                 await new Promise<void>((resolve, reject) => {
-                    const stream = response.data;
+                    const stream = response.data.setEncoding('utf-8'); // 조각 사이에서 잘린 한글이 깨지지 않게
                     let buffer = '';
                     stream.on('data', (chunk: Buffer) => {
                         buffer += chunk.toString();
@@ -19100,7 +19101,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
             };
 
             await new Promise<void>((resolve, reject) => {
-                const stream = response.data;
+                const stream = response.data.setEncoding('utf-8'); // 조각 사이에서 잘린 한글이 깨지지 않게
                 let buffer = '';
                 stream.on('data', (chunk: Buffer) => {
                     buffer += chunk.toString();
@@ -19205,7 +19206,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                 }
 
                 await new Promise<void>((resolve, reject) => {
-                    const stream = followUpResponse.data;
+                    const stream = followUpResponse.data.setEncoding('utf-8'); // 조각 사이에서 잘린 한글이 깨지지 않게
                     let buffer = '';
                     stream.on('data', (chunk: Buffer) => {
                         buffer += chunk.toString();
@@ -21042,6 +21043,7 @@ ${catalog.map((c, i) => `${i + 1}. agent=${c.agentId} tool=${c.tool} — ${c.des
             }, 5_000);
             const onAbort = () => finish(new Error('aborted'));
             if (signal) signal.addEventListener('abort', onAbort, { once: true });
+            stream.setEncoding('utf-8');
             stream.on('data', (chunk: Buffer) => {
                 lastChunkAt = Date.now();
                 buffer += chunk.toString();
