@@ -7633,7 +7633,7 @@ async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: a
 
         // 폴더가 git repo가 아니면, GitHub URL이 설정돼 있을 때만 자동 init.
         // (사용자가 settings.json에서 직접 폴더 경로를 입력한 경우에도 작동하도록 함)
-        const isRepo = (await gitRunAsync(['status'], brainDir)).status === 0;
+        const isRepo = fs.existsSync(path.join(brainDir, '.git')); // 다른 프로젝트 안의 폴더면 그 저장소에 올리지 않게
         if (!isRepo) {
             const repoUrl = vscode.workspace.getConfiguration('connectAiLab').get<string>('secondBrainRepo', '');
             const cleanRepo = repoUrl ? validateGitRemoteUrl(repoUrl) : null;
@@ -7751,7 +7751,7 @@ async function _safeGitAutoSyncCompany(commitMsg: string, provider: any = null) 
     };
     try {
         if (!isGitAvailable()) return;
-        const isRepo = (await gitRunAsync(['status'], companyDir)).status === 0;
+        const isRepo = fs.existsSync(path.join(companyDir, '.git'));
         if (!isRepo) {
             const initRes = gitRun(['init'], companyDir, 10000);
             if (initRes.status !== 0) {

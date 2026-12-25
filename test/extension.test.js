@@ -145,6 +145,8 @@ test('the editor stays responsive while the backup talks to GitHub (issue #3)', 
     // A stand-in git whose network commands take a second.
     const bin = path.join(ext.home, 'bin');
     const log = path.join(ext.home, 'git.log');
+    const repo = path.join(ext.settings.localBrainPath, '.git');
+    fs.mkdirSync(repo);
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$1" >> '${log}'\ncase "$1" in ls-remote|fetch|push) sleep 1;; remote) echo https://github.com/a/b;; esac\n`, { mode: 0o755 });
     const PATH = process.env.PATH;
@@ -156,6 +158,21 @@ test('the editor stays responsive while the backup talks to GitHub (issue #3)', 
     await new Promise(r => setTimeout(r, 1200));
     clearInterval(tick);
     process.env.PATH = PATH;
+    fs.rmdirSync(repo);
     assert.match(fs.readFileSync(log, 'utf-8'), /fetch[\s\S]*push/);
     assert.ok(gap < 700, `the editor froze for ${gap} ms`);
+});
+
+test('a knowledge folder inside another project is not committed to that project', { skip: process.platform === 'win32' }, async () => {
+    const bin = path.join(ext.home, 'bin2');
+    const log = path.join(ext.home, 'git2.log');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$1" >> '${log}'\ncase "$1" in remote) echo https://github.com/a/b;; esac\n`, { mode: 0o755 });
+    const PATH = process.env.PATH;
+    process.env.PATH = bin + path.delimiter + PATH;
+    await bridge('POST', '/api/brain-inject', { 'content-type': 'application/json' }, JSON.stringify({ title: 'note', markdown: '# note' }));
+    await new Promise(r => setTimeout(r, 2500));
+    process.env.PATH = PATH;
+    const used = fs.existsSync(log) ? fs.readFileSync(log, 'utf-8') : '';
+    assert.doesNotMatch(used, /add|commit|branch|push/);
 });
