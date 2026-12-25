@@ -108,6 +108,19 @@ test('the school site and local tools still reach the bridge', async () => {
     assert.strictEqual((await bridge('GET', '/ping')).status, 200);
 });
 
+test('a page polling /ping does not walk the whole knowledge folder each time (issue #3)', async () => {
+    const dir = path.join(ext.settings.localBrainPath, 'notes');
+    fs.mkdirSync(dir);
+    for (let i = 0; i < 300; i++) fs.writeFileSync(path.join(dir, `${i}.md`), '# x');
+    const { statSync, readdirSync } = fs;
+    let calls = 0;
+    const count = real => (...a) => { if (String(a[0]).startsWith(dir)) calls++; return real(...a); };
+    Object.assign(fs, { statSync: count(statSync), readdirSync: count(readdirSync) });
+    for (let i = 0; i < 10; i++) await bridge('GET', '/ping');
+    Object.assign(fs, { statSync, readdirSync });
+    assert.ok(calls <= 1, `${calls} disk reads for 10 pings`);
+});
+
 test('taking over the port stops only the program that listens on it', async () => {
     const real = cp.spawnSync;
     const calls = [];
@@ -117,4 +130,32 @@ test('taking over the port stops only the program that listens on it', async () 
     await new Promise(r => setTimeout(r, 300));
     cp.spawnSync = real;
     if (process.platform !== 'win32') assert.match(calls.join('\n'), /-sTCP:LISTEN/);
+});
+
+test('a folder that links back to itself is read once (issue #3)', { skip: process.platform === 'win32' }, async () => {
+    const dir = path.join(ext.settings.localBrainPath, 'links');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'note.md'), '# x');
+    fs.symlinkSync(dir, path.join(dir, 'again'));
+    fs.symlinkSync(path.join(dir, 'gone'), path.join(dir, 'broken'));
+    assert.deepStrictEqual(ext.vscode.provider._findBrainFiles(dir), [path.join(dir, 'note.md')]);
+});
+
+test('the editor stays responsive while the backup talks to GitHub (issue #3)', { skip: process.platform === 'win32' }, async () => {
+    // A stand-in git whose network commands take a second.
+    const bin = path.join(ext.home, 'bin');
+    const log = path.join(ext.home, 'git.log');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$1" >> '${log}'\ncase "$1" in ls-remote|fetch|push) sleep 1;; remote) echo https://github.com/a/b;; esac\n`, { mode: 0o755 });
+    const PATH = process.env.PATH;
+    process.env.PATH = bin + path.delimiter + PATH;
+    let last = Date.now(), gap = 0;
+    const tick = setInterval(() => { gap = Math.max(gap, Date.now() - last); last = Date.now(); }, 20);
+    await bridge('POST', '/api/brain-inject', { 'content-type': 'application/json' }, JSON.stringify({ title: 'note', markdown: '# note' }));
+    for (let i = 0; i < 100 && !/push/.test(fs.existsSync(log) ? fs.readFileSync(log, 'utf-8') : ''); i++) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 1200));
+    clearInterval(tick);
+    process.env.PATH = PATH;
+    assert.match(fs.readFileSync(log, 'utf-8'), /fetch[\s\S]*push/);
+    assert.ok(gap < 700, `the editor froze for ${gap} ms`);
 });

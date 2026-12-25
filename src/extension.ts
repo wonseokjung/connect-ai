@@ -448,10 +448,10 @@ function classifyGitError(stderr: string): { kind: GitErrorKind; message: string
 }
 
 /** Detect remote default branch ("main" / "master" / etc). Returns "main" as fallback. */
-function getRemoteDefaultBranch(cwd: string): string {
-    const out = gitExecSafe(['ls-remote', '--symref', 'origin', 'HEAD'], cwd, 10000);
-    if (out) {
-        const m = out.match(/ref:\s+refs\/heads\/([^\s]+)\s+HEAD/);
+async function getRemoteDefaultBranch(cwd: string): Promise<string> {
+    const out = await gitRunAsync(['ls-remote', '--symref', 'origin', 'HEAD'], cwd, 10000);
+    if (out.status === 0) {
+        const m = out.stdout.match(/ref:\s+refs\/heads\/([^\s]+)\s+HEAD/);
         if (m) return m[1];
     }
     return 'main';
@@ -502,8 +502,21 @@ function gitRun(args: string[], cwd: string, timeout = 30000): { status: number 
     };
 }
 
+/** gitRun 과 같지만 기다리는 동안 편집기를 멈추지 않는다 — 네트워크를 쓰거나 폴더 전체를 훑는 명령용. */
+function gitRunAsync(args: string[], cwd: string, timeout = 30000): Promise<{ status: number | null; stdout: string; stderr: string; error?: Error }> {
+    return new Promise(resolve => {
+        const child = spawn('git', args, { cwd, timeout, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+        let stdout = '', stderr = '';
+        child.stdout.setEncoding('utf-8').on('data', d => { stdout += d; });
+        child.stderr.setEncoding('utf-8').on('data', d => { stderr += d; });
+        child.on('error', error => resolve({ status: null, stdout, stderr, error }));
+        child.on('close', status => resolve({ status, stdout, stderr }));
+    });
+}
+
 /** Module-scoped lock so auto-sync and manual sync never run concurrently against the same brain. */
 let _autoSyncRunning = false;
+let _autoSyncAgain = false;
 let _companySyncRunning = false; /* separate lock — brain & company can sync in parallel */
 
 /* v2.89.152 — 크로스플랫폼 + 자동 감지 + 사용자 override.
@@ -7602,8 +7615,9 @@ OS 차이: 백그라운드 프로세스는 맥/리눅스에선 \`nohup ... &\`, 
 // and let the user resolve it via the manual sync menu.
 // ============================================================
 async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: any = null) {
-    if (_autoSyncRunning) return; // dedup: another auto-sync (or manual sync) is already running
+    if (_autoSyncRunning) { _autoSyncAgain = true; return; } // 도는 중에 들어온 변경은 끝난 뒤 한 번 더
     _autoSyncRunning = true;
+    _autoSyncAgain = false;
 
     const notify = (msg: string, delayMs = 4000) => {
         if (provider && provider.injectSystemMessage) {
@@ -7619,7 +7633,7 @@ async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: a
 
         // 폴더가 git repo가 아니면, GitHub URL이 설정돼 있을 때만 자동 init.
         // (사용자가 settings.json에서 직접 폴더 경로를 입력한 경우에도 작동하도록 함)
-        const isRepo = gitExecSafe(['status'], brainDir) !== null;
+        const isRepo = (await gitRunAsync(['status'], brainDir)).status === 0;
         if (!isRepo) {
             const repoUrl = vscode.workspace.getConfiguration('connectAiLab').get<string>('secondBrainRepo', '');
             const cleanRepo = repoUrl ? validateGitRemoteUrl(repoUrl) : null;
@@ -7640,8 +7654,8 @@ async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: a
         ensureInitialCommit(brainDir);
 
         // Stage + commit any new local work. "nothing to commit" is fine.
-        gitExecSafe(['add', '.'], brainDir);
-        gitExecSafe(['commit', '-m', commitMsg], brainDir);
+        await gitRunAsync(['add', '.'], brainDir);
+        await gitRunAsync(['commit', '-m', commitMsg], brainDir);
 
         // No remote configured → try to pull from settings, otherwise stay local.
         const existingRemote = gitExecSafe(['remote', 'get-url', 'origin'], brainDir)?.trim() || '';
@@ -7656,7 +7670,7 @@ async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: a
         }
 
         // Detect what branch the remote actually uses (main / master / something else).
-        const remoteBranch = getRemoteDefaultBranch(brainDir);
+        const remoteBranch = await getRemoteDefaultBranch(brainDir);
         const currentBranch = gitExecSafe(['rev-parse', '--abbrev-ref', 'HEAD'], brainDir)?.trim() || '';
         if (currentBranch && currentBranch !== remoteBranch) {
             gitExecSafe(['branch', '-M', remoteBranch], brainDir);
@@ -7665,7 +7679,7 @@ async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: a
         // 인증은 시스템 git에 맡깁니다 (osxkeychain / gh CLI / SSH 키).
 
         // Fetch first so we know whether we're behind.
-        const fetchRes = gitRun(['fetch', 'origin', remoteBranch], brainDir, 30000);
+        const fetchRes = await gitRunAsync(['fetch', 'origin', remoteBranch], brainDir, 30000);
         if (fetchRes.status !== 0) {
             // Fetch failure usually = auth or network. Surface details and stop.
             const err = classifyGitError(fetchRes.stderr);
@@ -7697,7 +7711,7 @@ async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: a
         }
 
         // Push without -f. If push fails, classify and inform the user.
-        const pushRes = gitRun(['push', '-u', 'origin', remoteBranch], brainDir, 60000);
+        const pushRes = await gitRunAsync(['push', '-u', 'origin', remoteBranch], brainDir, 60000);
         if (pushRes.status === 0) {
             notify(`✅ **[GitHub Sync]** 글로벌 뇌(Second Brain)에 지식이 자동 백업되었습니다!`, 5000);
         } else {
@@ -7709,6 +7723,7 @@ async function _safeGitAutoSync(brainDir: string, commitMsg: string, provider: a
         notify(`⚠️ **[GitHub Sync 오류]** ${e?.message || e}\n(로컬 파일은 안전합니다)`);
     } finally {
         _autoSyncRunning = false;
+        if (_autoSyncAgain) void _safeGitAutoSync(brainDir, commitMsg, provider);
     }
 }
 
@@ -7736,7 +7751,7 @@ async function _safeGitAutoSyncCompany(commitMsg: string, provider: any = null) 
     };
     try {
         if (!isGitAvailable()) return;
-        const isRepo = gitExecSafe(['status'], companyDir) !== null;
+        const isRepo = (await gitRunAsync(['status'], companyDir)).status === 0;
         if (!isRepo) {
             const initRes = gitRun(['init'], companyDir, 10000);
             if (initRes.status !== 0) {
@@ -7746,26 +7761,26 @@ async function _safeGitAutoSyncCompany(commitMsg: string, provider: any = null) 
         }
         ensureBrainGitignore(companyDir); // same boilerplate ignore is fine here
         ensureInitialCommit(companyDir);
-        gitExecSafe(['add', '.'], companyDir);
-        gitExecSafe(['commit', '-m', commitMsg], companyDir);
+        await gitRunAsync(['add', '.'], companyDir);
+        await gitRunAsync(['commit', '-m', commitMsg], companyDir);
         const existingRemote = gitExecSafe(['remote', 'get-url', 'origin'], companyDir)?.trim() || '';
         if (!existingRemote) {
             gitExecSafe(['remote', 'add', 'origin', cleanRepo], companyDir);
         } else if (existingRemote !== cleanRepo) {
             gitExecSafe(['remote', 'set-url', 'origin', cleanRepo], companyDir);
         }
-        const remoteBranch = getRemoteDefaultBranch(companyDir);
+        const remoteBranch = await getRemoteDefaultBranch(companyDir);
         const currentBranch = gitExecSafe(['rev-parse', '--abbrev-ref', 'HEAD'], companyDir)?.trim() || '';
         if (currentBranch && currentBranch !== remoteBranch) {
             gitExecSafe(['branch', '-M', remoteBranch], companyDir);
         }
-        const fetchRes = gitRun(['fetch', 'origin', remoteBranch], companyDir, 30000);
+        const fetchRes = await gitRunAsync(['fetch', 'origin', remoteBranch], companyDir, 30000);
         if (fetchRes.status !== 0) {
             notify(`⚠️ **[회사 GitHub Sync 실패]** ${classifyGitError(fetchRes.stderr).message}`);
             return;
         }
         gitRun(['merge', '--ff-only', `origin/${remoteBranch}`], companyDir, 15000);
-        const pushRes = gitRun(['push', '-u', 'origin', remoteBranch], companyDir, 60000);
+        const pushRes = await gitRunAsync(['push', '-u', 'origin', remoteBranch], companyDir, 60000);
         if (pushRes.status !== 0) {
             notify(`⚠️ **[회사 GitHub Sync 실패]** push: ${classifyGitError(pushRes.stderr).message}`);
             return;
@@ -8033,6 +8048,7 @@ export function activate(context: vscode.ExtensionContext) {
     // EZER AI <-> Connect AI Bridge Server (Port 4825)
     // ==========================================
     try {
+        let brainCount = 0, brainCountAt = 0;
         const server = http.createServer((req, res) => {
             /* 이 서버로 온 글은 AI 채팅으로 들어간다. 사용자가 열어 둔 아무 웹사이트나 말을 걸 수 없게,
                우리 사이트와 이 컴퓨터의 프로그램(Origin 없음)만 받는다. Host 검사는 DNS rebinding 막이. */
@@ -8056,8 +8072,12 @@ export function activate(context: vscode.ExtensionContext) {
             }
 
             if (req.method === 'GET' && req.url === '/ping') {
-                const brainDir = _getBrainDir();
-                const brainCount = fs.existsSync(brainDir) ? provider._findBrainFiles(brainDir).length : 0;
+                /* 열려 있는 웹 화면마다 5초에 한 번씩 물어본다 — 폴더 전체는 1분에 한 번만 센다 */
+                if (Date.now() - brainCountAt > 60_000) {
+                    const brainDir = _getBrainDir();
+                    brainCount = fs.existsSync(brainDir) ? provider._findBrainFiles(brainDir).length : 0;
+                    brainCountAt = Date.now();
+                }
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 /* v2.89.127 — 신원·버전 정보 추가. 다른 Connect AI 인스턴스가 충돌 시
                    이 응답 보고 "우리 거다 → 조용히 공유 모드 / 옛 버전이면 자동 인계" 판단. */
@@ -18338,14 +18358,14 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
             gitExecSafe(['commit', '-m', 'Auto-sync local brain'], brainDir);
 
             // 2. 원격 기본 브랜치 감지 + 로컬 브랜치 정렬
-            const remoteBranch = getRemoteDefaultBranch(brainDir);
+            const remoteBranch = await getRemoteDefaultBranch(brainDir);
             const currentBranch = gitExecSafe(['rev-parse', '--abbrev-ref', 'HEAD'], brainDir)?.trim() || '';
             if (currentBranch && currentBranch !== remoteBranch) {
                 gitExecSafe(['branch', '-M', remoteBranch], brainDir);
             }
 
             // 3. fetch (원격 상태 파악)
-            const fetchRes = gitRun(['fetch', 'origin'], brainDir, 30000);
+            const fetchRes = await gitRunAsync(['fetch', 'origin'], brainDir, 30000);
             const remoteHasBranch = gitExecSafe(['rev-parse', '--verify', `origin/${remoteBranch}`], brainDir) !== null;
 
             if (fetchRes.status !== 0 && !(fetchRes.stderr || '').toLowerCase().includes("couldn't find remote ref")) {
@@ -18417,7 +18437,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                                 break;
                             }
                             // ☁️ GitHub 내용으로 덮어쓰기
-                            const fres = gitRun(['fetch', 'origin', remoteBranch], brainDir, 30000);
+                            const fres = await gitRunAsync(['fetch', 'origin', remoteBranch], brainDir, 30000);
                             if (fres.status !== 0) throw new Error(classifyGitError(fres.stderr).message);
                             gitExec(['reset', '--hard', `origin/${remoteBranch}`], brainDir, 15000);
                             resolved = true;
@@ -18431,7 +18451,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
             }
 
             // 5. push — 시스템 git 자격증명 그대로 사용 (osxkeychain / gh CLI / SSH 키)
-            const pushRes = gitRun(['push', '-u', 'origin', remoteBranch], brainDir, 60000);
+            const pushRes = await gitRunAsync(['push', '-u', 'origin', remoteBranch], brainDir, 60000);
             if (pushRes.status !== 0) {
                 const err = classifyGitError(pushRes.stderr);
                 if (err.kind === 'rejected') {
@@ -18443,7 +18463,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                         '⚠️ 그래도 덮어쓰기'
                     );
                     if (force === '⚠️ 그래도 덮어쓰기') {
-                        const forceRes = gitRun(['push', '-u', 'origin', remoteBranch, '--force-with-lease'], brainDir, 60000);
+                        const forceRes = await gitRunAsync(['push', '-u', 'origin', remoteBranch, '--force-with-lease'], brainDir, 60000);
                         if (forceRes.status !== 0) {
                             throw new Error(classifyGitError(forceRes.stderr).message);
                         }
@@ -18473,16 +18493,22 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
     }
 
     // 재귀 탐색 유틸리티 (하위 폴더까지 .md/.txt 파일 긁어옴)
-    public _findBrainFiles(dir: string): string[] {
+    public _findBrainFiles(dir: string, seen = new Set<string>()): string[] {
         let results: string[] = [];
         try {
-            const list = fs.readdirSync(dir);
-            for (const file of list) {
+            const real = fs.realpathSync(dir);
+            if (seen.has(real)) return results; // 자기 안을 가리키는 링크
+            seen.add(real);
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const file = entry.name;
                 const filePath = path.join(dir, file);
-                const stat = fs.statSync(filePath);
-                if (stat && stat.isDirectory()) {
+                let isDir = entry.isDirectory();
+                if (entry.isSymbolicLink()) {
+                    try { isDir = fs.statSync(filePath).isDirectory(); } catch { continue; } // 끊어진 링크
+                }
+                if (isDir) {
                     if (file !== '.git' && file !== 'node_modules' && file !== '.obsidian') {
-                        results = results.concat(this._findBrainFiles(filePath));
+                        results = results.concat(this._findBrainFiles(filePath, seen));
                     }
                 } else {
                     if (file.endsWith('.md') || file.endsWith('.txt')) {
