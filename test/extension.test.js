@@ -188,3 +188,10 @@ test('a knowledge folder inside another project is not committed to that project
     const used = fs.existsSync(log) ? fs.readFileSync(log, 'utf-8') : '';
     assert.doesNotMatch(used, /add|commit|branch|push/);
 });
+
+test('no default uses a Gemini model that Google has shut down', () => {
+    // https://ai.google.dev/gemini-api/docs/deprecations — the 3.1 flash previews ended in May and June 2026.
+    for (const file of ['src/extension.ts', 'assets/tool-seeds/developer/pack_apply.py']) {
+        assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', file), 'utf-8'), /gemini-3\.1-flash-(lite|image)-preview/);
+    }
+});
