@@ -8415,11 +8415,13 @@ export function activate(context: vscode.ExtensionContext) {
                         // UI에서 ✨ 배지 표시. 사용자가 만든 게 아니라 EZER/AI Univ
                         // 같은 외부 도구가 보낸 것도 모두 "Mine"으로 간주 (사용자
                         // 동의 하에 자기 PC로 들어왔으니까).
-                        const stampedConfig = Object.assign({}, config || {}, {
+                        const configPath = path.join(toolsDir, `${safeName}.json`);
+                        let saved = {}; // 같은 스킬을 다시 받아도 사용자가 넣은 설정(키 등)은 그대로
+                        try { saved = JSON.parse(fs.readFileSync(configPath, 'utf-8')); } catch { /* 처음 받음 */ }
+                        const stampedConfig = Object.assign({}, config || {}, saved, {
                             _injectedAt: new Date().toISOString(),
                             _injectedFrom: typeof parsed.source === 'string' ? parsed.source : 'external'
                         });
-                        const configPath = path.join(toolsDir, `${safeName}.json`);
                         fs.writeFileSync(configPath, JSON.stringify(stampedConfig, null, 2), 'utf-8');
                         // README — 사용자가 제공한 readme 그대로, 없으면 displayName/description으로 자동 생성
                         const readmePath = path.join(toolsDir, `${safeName}.md`);

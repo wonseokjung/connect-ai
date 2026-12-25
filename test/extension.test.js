@@ -195,3 +195,13 @@ test('no default uses a Gemini model that Google has shut down', () => {
         assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', file), 'utf-8'), /gemini-3\.1-flash-(lite|image)-preview/);
     }
 });
+
+test('receiving a skill again keeps the settings the user filled in', async () => {
+    const send = body => bridge('POST', '/api/skill-inject', { 'content-type': 'application/json' }, JSON.stringify({ agent: 'youtube', name: 'pack', script: 'print(1)', ...body }));
+    assert.strictEqual((await send({ config: { API_KEY: '' } })).status, 200);
+    const file = path.join(ext.settings.localBrainPath, '_company', '_agents', 'youtube', 'tools', 'pack.json');
+    fs.writeFileSync(file, JSON.stringify({ API_KEY: 'mine' }));
+    assert.strictEqual((await send({ config: { API_KEY: '', LIMIT: 5 } })).status, 200);
+    const { API_KEY, LIMIT } = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    assert.deepStrictEqual([API_KEY, LIMIT], ['mine', 5]);
+});
