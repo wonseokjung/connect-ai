@@ -5226,6 +5226,8 @@ _agents/*/config.md
 # 도구 설정 JSON 안에 API 키·텔레그램 봇 토큰이 들어갈 수 있어 git에서 제외
 _agents/*/tools/*.json
 _agents/*/tools/youtube_account.json
+# 유튜브 로그인 토큰
+_agents/*/oauth.local.json
 
 # 외부 API 응답 캐시 (재현 가능)
 _cache/
@@ -5249,6 +5251,11 @@ _tmp/
     }
     if (!cur.includes('youtube_account.json')) {
       additions.push('_agents/*/tools/youtube_account.json');
+    }
+    if (!cur.includes('oauth.local.json')) {
+      additions.push('_agents/*/oauth.local.json');
+      /* 예전 백업에 이미 들어간 토큰은 다음 백업부터 빠지게 (내 컴퓨터의 파일은 그대로) */
+      gitExecSafe(['rm', '--cached', '-q', '--ignore-unmatch', '_agents/youtube/oauth.local.json'], dir);
     }
     if (additions.length > 0) {
       try { fs.appendFileSync(giPath, '\n' + additions.join('\n') + '\n'); } catch { /* ignore */ }

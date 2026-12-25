@@ -132,6 +132,18 @@ test('taking over the port stops only the program that listens on it', async () 
     if (process.platform !== 'win32') assert.match(calls.join('\n'), /-sTCP:LISTEN/);
 });
 
+test('the YouTube login token is kept out of the GitHub backup', async () => {
+    await ext.send({ type: 'loadAgentConfig', agent: 'youtube' });
+    const company = path.join(ext.settings.localBrainPath, '_company');
+    const token = path.join(company, '_agents', 'youtube', 'oauth.local.json');
+    fs.writeFileSync(token, '{}');
+    assert.match(fs.readFileSync(path.join(company, '.gitignore'), 'utf-8'), /^_agents\/\*\/oauth\.local\.json$/m);
+    if (cp.spawnSync('git', ['init', '-q', ext.settings.localBrainPath]).status !== 0) return; // no git here
+    const { status } = cp.spawnSync('git', ['check-ignore', '-q', token], { cwd: company });
+    fs.rmSync(path.join(ext.settings.localBrainPath, '.git'), { recursive: true });
+    assert.strictEqual(status, 0);
+});
+
 test('a folder that links back to itself is read once (issue #3)', { skip: process.platform === 'win32' }, async () => {
     const dir = path.join(ext.settings.localBrainPath, 'links');
     fs.mkdirSync(dir);
