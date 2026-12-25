@@ -237,7 +237,13 @@
         "connectAiLab.ollamaUrl": {
           "type": "string",
           "default": "http://127.0.0.1:11434",
-          "description": "🤖 AI 서버 주소 (보통 자동으로 잡히니 건드리지 않아도 됩니다)"
+          "description": "🤖 AI 서버 주소 (보통 자동으로 잡히니 건드리지 않아도 됩니다). OpenAI 호환 서버(vLLM, llama.cpp, OpenRouter 등)는 /v1 로 끝나는 주소를 넣으세요. 예: http://192.168.0.10:8000/v1"
+        },
+        "connectAiLab.apiKey": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "🔑 OpenAI 호환 서버의 API 키 (필요한 서버만). 위 서버 주소로만 보냅니다. 이 컴퓨터의 settings.json 에 그대로 저장됩니다. 키를 넣으면 24시간 자율 사이클은 직접 켤 때만 돕니다."
         },
         "connectAiLab.plazaDbUrl": {
           "type": "string",
@@ -322,7 +328,8 @@
     "vscode:prepublish": "npm run compile",
     "compile": "esbuild src/extension.ts --bundle --platform=node --external:vscode --outfile=out/extension.js",
     "watch": "tsc -watch -p ./",
-    "pretest": "npm run compile"
+    "pretest": "npm run compile",
+    "test": "node --test test/"
   },
   "devDependencies": {
     "@types/node": "18.x",

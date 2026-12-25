@@ -660,7 +660,7 @@ function getConfig() {
     const cfg = vscode.workspace.getConfiguration('connectAiLab');
 
     // ollamaUrl: only http(s)://localhost or 127.0.0.1 is meaningful here.
-    let ollamaBase = (cfg.get<string>('ollamaUrl', 'http://127.0.0.1:11434') || '').trim();
+    let ollamaBase = (cfg.get<string>('ollamaUrl', 'http://127.0.0.1:11434') || '').trim().replace(/\/+$/, '');
     if (!/^https?:\/\//i.test(ollamaBase)) ollamaBase = 'http://127.0.0.1:11434';
 
     // 사용자가 선택한 모델은 그대로 유지. 빈 값이면 빈 문자열 반환 —
@@ -693,9 +693,33 @@ function _isLMStudioEngine(ollamaBase: string): boolean {
        `_isLMStudioEngine(ollamaBase)`로 바꿔버려 자기 자신을 무한 호출 →
        Maximum call stack. 사용자가 chat·corp 양쪽 모드에서 어떤 LLM 호출도
        이 헬퍼를 거치니 전 라인이 마비됐었음. 원래 로직 복원: 1234 포트 또는
-       /v1 경로면 LM Studio. */
-    return ollamaBase.includes('1234') || ollamaBase.includes('v1');
+       /v1 경로면 LM Studio (vLLM·llama.cpp·OpenRouter 같은 OpenAI 호환 서버도 이 길). */
+    return /:1234(\/|$)/.test(ollamaBase) || /\/v1\/*$/.test(ollamaBase);
 }
+
+/** OpenAI 호환 서버의 주소. 설정에 /v1 을 붙였든 안 붙였든 /v1 이 한 번만 들어간다. */
+function _v1(base: string): string {
+    return base.replace(/\/+$/, '').replace(/\/v1$/, '') + '/v1';
+}
+
+function _apiKey(): string {
+    if (!_isLMStudioEngine(getConfig().ollamaBase)) return ''; // Ollama 는 키가 없다
+    return (vscode.workspace.getConfiguration('connectAiLab').get<string>('apiKey', '') || '').trim();
+}
+
+/** 24시간 자율 사이클이 켜져 있나. 키를 쓰는 서버는 돈이 들 수 있어 사용자가 직접 켠 때만. */
+function _autoCycleOn(): boolean {
+    const cfg = vscode.workspace.getConfiguration('connectAiLab');
+    if (_apiKey() && cfg.inspect<boolean>('autoCycleEnabled')?.globalValue !== true) return false;
+    return cfg.get<boolean>('autoCycleEnabled', true);
+}
+
+/* 키가 필요한 OpenAI 호환 서버 — 설정된 서버로 가는 요청에만 키를 붙인다. */
+axios.interceptors.request.use(req => {
+    const key = _apiKey();
+    if (key && req.url?.startsWith(_v1(getConfig().ollamaBase) + '/')) req.headers.set('Authorization', `Bearer ${key}`);
+    return req;
+});
 
 /* v2.89.66 — _getBrainDir, _isBrainDirExplicitlySet, getCompanyDir, COMPANY_SUBDIR,
    _expandTilde, _resolvePathInput 모두 ./paths.ts 로 이동. 모듈 간 import 일원화. */
@@ -1459,7 +1483,7 @@ async function listInstalledModels(): Promise<{ id: string; backend: 'ollama' | 
   };
   const queryLMStudio = async () => {
     try {
-      const r = await axios.get('http://127.0.0.1:1234/v1/models', { timeout: 1500 });
+      const r = await axios.get(`${_v1(isLMStudio ? ollamaBase : 'http://127.0.0.1:1234')}/models`, { timeout: 1500 });
       const models = r.data?.data || [];
       for (const m of models) {
         if (m?.id) out.push({ id: m.id, backend: 'lmstudio' });
@@ -2006,7 +2030,7 @@ function readToolAutonomyLevel(agentId: string): number {
 async function _quickLLMCall(systemPrompt: string, userMsg: string, maxTokens = 64): Promise<string> {
     const { ollamaBase, defaultModel, timeout } = getConfig();
     const isLMStudio = _isLMStudioEngine(ollamaBase);
-    const apiUrl = isLMStudio ? `${ollamaBase}/v1/chat/completions` : `${ollamaBase}/api/chat`;
+    const apiUrl = isLMStudio ? `${_v1(ollamaBase)}/chat/completions` : `${ollamaBase}/api/chat`;
     const messages = [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userMsg }
@@ -2369,7 +2393,7 @@ function _buildDispatchStatusReport(): string {
     } catch { /* tracker may not exist */ }
     /* 24시간 자율 사이클 ON/OFF */
     try {
-        const enabled = vscode.workspace.getConfiguration('connectAiLab').get<boolean>('autoCycleEnabled', true);
+        const enabled = _autoCycleOn();
         lines.push(`*🌙 24시간 자율 사이클*: ${enabled ? '✅ ON (15분마다 일거리 자동 실행)' : '⏸ OFF'}`);
     } catch { /* ignore */ }
     return lines.join('\n');
@@ -7779,7 +7803,7 @@ function _recoverEngineUrlIfMismatched(context: vscode.ExtensionContext) {
             // Heuristics for which engine the model name belongs to.
             const looksLMStudio = /\//.test(model) || /gguf/i.test(model);
             const urlIsOllama = !url || url.includes('11434');
-            const urlIsLM = url.includes('1234') || url.includes('/v1');
+            const urlIsLM = _isLMStudioEngine(url);
             const mismatched = (looksLMStudio && urlIsOllama) || (!looksLMStudio && urlIsLM);
             if (!mismatched) {
                 await context.globalState.update('engineUrlRecovered', true);
@@ -7821,10 +7845,10 @@ function _autoPickInstalledModelIfMissing() {
             const current = (cfg.get<string>('defaultModel') || '').trim();
             if (current) return; // 사용자가 이미 골랐음 — 절대 건드리지 않음
             const url = (cfg.get<string>('ollamaUrl') || 'http://127.0.0.1:11434').trim();
-            const isLM = url.includes('1234') || url.includes('/v1');
+            const isLM = _isLMStudioEngine(url);
             if (isLM) {
                 try {
-                    const r = await axios.get(`${url}/v1/models`, { timeout: 1500 });
+                    const r = await axios.get(`${_v1(url)}/models`, { timeout: 1500 });
                     const models = (r.data?.data || []) as Array<{ id: string }>;
                     if (models.length > 0) {
                         await cfg.update('defaultModel', models[0].id, vscode.ConfigurationTarget.Global);
@@ -7903,6 +7927,7 @@ export function activate(context: vscode.ExtensionContext) {
     (async () => {
         try {
             if (!isCompanyConfigured()) return;
+            if (_apiKey()) return; /* 돈이 드는 서버일 수 있음 — 비싼 모델을 알아서 고르지 않음 */
             const existing = readAgentModelMap();
             if (Object.keys(existing).length > 0) return; /* 이미 사용자 셋업 — 건드리지 않음 */
             const installed = await listInstalledModels();
@@ -8748,14 +8773,14 @@ export function activate(context: vscode.ExtensionContext) {
             /* 3. 설정된 baseUrl 도달성 */
             if (baseUrl) {
                 const isLM = _isLMStudioEngine(baseUrl);
-                const probe = isLM ? `${baseUrl.replace(/\/+$/, '')}/v1/models` : `${baseUrl.replace(/\/+$/, '')}/api/tags`;
+                const probe = isLM ? `${_v1(baseUrl)}/models` : `${baseUrl.replace(/\/+$/, '')}/api/tags`;
                 try {
                     await axios.get(probe, { timeout: 2500 });
                     ok(`설정된 서버(${baseUrl}) 도달 OK`);
                 } catch (e: any) {
-                    err(`설정된 서버(${baseUrl}) 도달 실패. 설정에서 ollamaBase 확인.`);
-                    if (lmstudioUp && !isLM) warn(`  → LM Studio가 1234에서 동작 중. ollamaBase를 'http://127.0.0.1:1234/v1' 로 바꾸세요.`);
-                    if (ollamaUp && isLM) warn(`  → Ollama가 11434에서 동작 중. ollamaBase를 'http://127.0.0.1:11434' 로 바꾸세요.`);
+                    err(`설정된 서버(${baseUrl}) 도달 실패. 설정에서 connectAiLab.ollamaUrl 확인.`);
+                    if (lmstudioUp && !isLM) warn(`  → LM Studio가 1234에서 동작 중. connectAiLab.ollamaUrl을 'http://127.0.0.1:1234/v1' 로 바꾸세요.`);
+                    if (ollamaUp && isLM) warn(`  → Ollama가 11434에서 동작 중. connectAiLab.ollamaUrl을 'http://127.0.0.1:11434' 로 바꾸세요.`);
                 }
             }
 
@@ -9014,7 +9039,7 @@ export function activate(context: vscode.ExtensionContext) {
                 try {
                     const { ollamaBase } = getConfig();
                     if (_isLMStudioEngine(ollamaBase)) {
-                        const r = await axios.get(`${ollamaBase}/v1/models`, { timeout: 1500 });
+                        const r = await axios.get(`${_v1(ollamaBase)}/models`, { timeout: 1500 });
                         modelName = r.data?.data?.[0]?.id || '';
                     } else {
                         const r = await axios.get(`${ollamaBase}/api/tags`, { timeout: 1500 });
@@ -13032,7 +13057,7 @@ class OfficePanel {
         if (customMapUri) {
             world.desks = { ...world.desks, ...CUSTOM_MAP_DESKS };
         }
-        const workdayOn = vscode.workspace.getConfiguration('connectAiLab').get<boolean>('autoCycleEnabled', true);
+        const workdayOn = _autoCycleOn();
         this._panel.webview.postMessage({
             type: 'officeInit',
             agents,
@@ -15941,7 +15966,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
         try {
             if (!isCompanyConfigured()) return;
             // 사용자가 24시간 업무를 OFF 했으면 자동 브리핑도 같이 OFF.
-            const enabled = vscode.workspace.getConfiguration('connectAiLab').get<boolean>('autoCycleEnabled', true);
+            const enabled = _autoCycleOn();
             if (!enabled) return;
             const today = new Date().toISOString().slice(0, 10);
             const last = ctx.globalState.get<string>('lastMorningBriefDate', '');
@@ -16060,7 +16085,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
         if (idleMs > 0 && Date.now() - this._lastUserActivityTs < idleMs) return;
         if (!isCompanyConfigured()) return;
         // Manual kill switch from agent panel — settings key, default ON.
-        const enabled = vscode.workspace.getConfiguration('connectAiLab').get<boolean>('autoCycleEnabled', true);
+        const enabled = _autoCycleOn();
         if (!enabled) return;
         const model = this.getDefaultModel();
         if (!model) return;
@@ -16993,7 +17018,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                         const verifiedCount = countAgentVerifiedClaims(msg.agent);
                         const tg = readTelegramConfig();
                         const telegramConnected = !!(tg.token && tg.chatId);
-                        const autoOn = vscode.workspace.getConfiguration('connectAiLab').get<boolean>('autoCycleEnabled', true);
+                        const autoOn = _autoCycleOn();
                         const tools = listAgentTools(msg.agent).map(t => ({
                             name: t.name,
                             displayName: t.displayName,
@@ -18009,7 +18034,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
             if (isLMStudio) {
                 // LM Studio 0.3+ 의 native API는 state 필드를 줘서 로드된 모델만 골라낼 수 있음
                 try {
-                    const nativeRes = await axios.get(`${ollamaBase}/api/v0/models`, { timeout: 3000 });
+                    const nativeRes = await axios.get(`${_v1(ollamaBase).slice(0, -3)}/api/v0/models`, { timeout: 3000 });
                     const items: any[] = nativeRes.data?.data || [];
                     if (items.length > 0) {
                         models = items
@@ -18019,7 +18044,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
                 } catch { /* 구버전 LM Studio는 native API 없음 → /v1/models 폴백 */ }
 
                 if (models.length === 0) {
-                    const res = await axios.get(`${ollamaBase}/v1/models`, { timeout: 3000 });
+                    const res = await axios.get(`${_v1(ollamaBase)}/models`, { timeout: 3000 });
                     models = (res.data?.data || []).map((m: any) => m.id);
                 }
             } else {
@@ -18670,7 +18695,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
         try {
             const { ollamaBase, defaultModel, timeout } = getConfig();
             let isLMStudio = _isLMStudioEngine(ollamaBase);
-            let apiUrl = isLMStudio ? `${ollamaBase}/v1/chat/completions` : `${ollamaBase}/api/chat`;
+            let apiUrl = isLMStudio ? `${_v1(ollamaBase)}/chat/completions` : `${ollamaBase}/api/chat`;
 
             if (!isLMStudio) {
                 try { await axios.get(`${ollamaBase}/api/tags`, { timeout: 1000 }); }
@@ -18907,7 +18932,7 @@ class SidebarChatProvider implements vscode.WebviewViewProvider {
             }
 
             let isLMStudio = _isLMStudioEngine(ollamaBase);
-            let apiUrl = isLMStudio ? `${ollamaBase}/v1/chat/completions` : `${ollamaBase}/api/chat`;
+            let apiUrl = isLMStudio ? `${_v1(ollamaBase)}/chat/completions` : `${ollamaBase}/api/chat`;
 
             // Auto-Failover Logic: 유저가 설정을 안 건드렸더라도 Ollama가 죽어있으면 자동으로 LM Studio를 찾아갑니다!
             if (!isLMStudio) {
@@ -20802,7 +20827,7 @@ ${catalog.map((c, i) => `${i + 1}. agent=${c.agentId} tool=${c.tool} — ${c.des
         const overrideModel = getAgentModel(agentId, '');
         if (overrideModel) modelName = overrideModel;
         let isLMStudio = _isLMStudioEngine(ollamaBase);
-        let apiUrl = isLMStudio ? `${ollamaBase}/v1/chat/completions` : `${ollamaBase}/api/chat`;
+        let apiUrl = isLMStudio ? `${_v1(ollamaBase)}/chat/completions` : `${ollamaBase}/api/chat`;
         if (!isLMStudio) {
             try { await axios.get(`${ollamaBase}/api/tags`, { timeout: 1000 }); }
             catch { apiUrl = 'http://127.0.0.1:1234/v1/chat/completions'; isLMStudio = true; }
