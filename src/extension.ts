@@ -21508,14 +21508,10 @@ ${catalog.map((c, i) => `${i + 1}. agent=${c.agentId} tool=${c.tool} — ${c.des
             }
             try {
                 if (fs.existsSync(absPath)) {
-                    const stat = fs.statSync(absPath);
-                    if (stat.isDirectory()) {
-                        fs.rmSync(absPath, { recursive: true, force: true });
-                    } else {
-                        fs.unlinkSync(absPath);
-                    }
+                    /* 되살릴 수 있게 휴지통으로 — 휴지통이 없는 곳(원격 등)에서는 지우지 않고 실패로 알린다 */
+                    await vscode.workspace.fs.delete(vscode.Uri.file(absPath), { recursive: true, useTrash: true });
                     if (absPath.startsWith(_getBrainDir())) brainModified = true;
-                    report.push(`🗑️ 삭제: ${absPath.replace(os.homedir(), '~')}`);
+                    report.push(`🗑️ 휴지통으로: ${absPath.replace(os.homedir(), '~')}`);
                     this._trackFileAction(opts?.agentId, absPath, 'delete');
                 } else {
                     report.push(`⚠️ 삭제 스킵: ${relPath} — 파일이 존재하지 않습니다.`);

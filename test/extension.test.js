@@ -45,6 +45,14 @@ test('a plain answer is asked for once', async () => {
     assert.strictEqual(questions().length, 1);
 });
 
+test('a file the AI deletes goes to the trash', async () => {
+    const file = path.join(ext.root, '지울 것.txt');
+    fs.writeFileSync(file, 'x');
+    ext.llm.replies = ['<delete_file path="지울 것.txt"/>'];
+    await ext.chat('지워줘');
+    assert.deepStrictEqual(ext.deleted, [{ path: file, recursive: true, useTrash: true }]);
+});
+
 test('an OpenAI-compatible address ending in /v1 works, with a key (issue #2)', async () => {
     ext.settings.apiKey = 'test-key';
     ext.llm.replies = ['네.'];
